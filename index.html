@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>DELO 관리</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2d6a4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DELO">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f5f4ef;--ink:#1b1f1d;--mut:#6b716d;--ac:#2d6a4f;--card:#fff;--ln:#e3e1d8}
+@media(prefers-color-scheme:dark){:root{--bg:#121513;--ink:#ecefed;--mut:#9aa19c;--ac:#52b788;--card:#1b1f1d;--ln:#2a2f2c}}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#app{position:fixed;inset:0;border:0;width:100%;height:100%;display:none;background:var(--bg)}
+#gate{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{width:100%;max-width:340px;text-align:center}
+.logo{font-size:40px;font-weight:800;letter-spacing:-1px;color:var(--ac)}.sub{color:var(--mut);margin:4px 0 28px;font-size:15px}
+input{width:100%;font-size:26px;letter-spacing:10px;text-align:center;padding:14px;border-radius:16px;border:1.5px solid var(--ln);background:var(--card);color:var(--ink)}
+input:focus{outline:2px solid var(--ac);border-color:transparent}
+button{margin-top:14px;width:100%;font-size:18px;font-weight:700;padding:15px;border:0;border-radius:999px;background:var(--ac);color:#fff}
+button:disabled{opacity:.5}.msg{min-height:22px;margin-top:14px;font-size:15px;color:#c0392b}
+.out{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:12px;color:var(--mut);display:none}
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <div class="box">
+    <div class="logo">DELO.</div><div class="sub">운영 대시보드</div>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" maxlength="12" aria-label="PIN">
+    <button id="go">열기</button><div class="msg" id="msg"></div>
+  </div>
+</div>
+<iframe id="app" title="DELO 관리" allow="clipboard-write"></iframe>
+<script src="config.js"></script>
+<script>
+(function(){
+  var EXEC=window.DELO_EXEC_URL,K='delo_tok',$=function(i){return document.getElementById(i)};
+  var get=function(){try{return localStorage.getItem(K)||''}catch(e){return ''}},set=function(v){try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
+  function post(o){return fetch(EXEC,{method:'POST',body:JSON.stringify(o),redirect:'follow'}).then(function(r){return r.json()})}
+  function open_(t){$('gate').hidden=true;var f=$('app');f.style.display='block';f.src=EXEC+(EXEC.indexOf('?')<0?'?':'&')+'t='+encodeURIComponent(t)}
+  function gate(m){$('gate').hidden=false;$('app').style.display='none';$('msg').textContent=m||'';$('pin').value='';setTimeout(function(){$('pin').focus()},50)}
+  if(!EXEC){gate('앱 주소가 아직 설정되지 않았습니다.');$('go').disabled=true;return}
+  $('go').onclick=function(){
+    var p=$('pin').value.trim();if(!p)return;$('go').disabled=true;$('msg').textContent='';
+    post({a:'login',pin:p}).then(function(r){$('go').disabled=false;if(r&&r.ok){set(r.token);open_(r.token)}else gate((r&&r.msg)||'로그인 실패')})
+     .catch(function(){$('go').disabled=false;$('msg').textContent='연결에 실패했습니다. 잠시 후 다시 시도하세요.'})
+  };
+  $('pin').addEventListener('keydown',function(e){if(e.key==='Enter')$('go').click()});
+  var t=get();
+  if(!t)gate();
+  else{ // 저장된 토큰이 아직 유효한지 먼저 확인 (만료면 PIN 화면)
+    post({a:'check',t:t}).then(function(r){if(r&&r.ok)open_(t);else{set('');gate('다시 로그인해 주세요.')}})
+     .catch(function(){open_(t)}) // 오프라인 등 일시 오류: 일단 열어 본다
+  }
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
