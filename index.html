@@ -37,6 +37,7 @@ button:disabled{opacity:.5}.msg{min-height:22px;margin-top:14px;font-size:15px;c
     <button id="go">열기</button><div class="msg" id="msg"></div>
   </div>
 </div>
+<div id="slow" hidden style="position:fixed;left:16px;right:16px;bottom:calc(24px + env(safe-area-inset-bottom));z-index:5;background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:16px;text-align:center;font-size:16px;box-shadow:0 6px 24px rgba(0,0,0,.12)">화면을 불러오는 데 오래 걸리고 있어요.<br><span style="color:var(--mut);font-size:14px">인터넷 연결(와이파이·데이터)을 확인해 주세요.</span><button id="slowRe">다시 시도</button><a id="slowOpen" target="_blank" rel="noopener" style="display:block;margin-top:12px;color:var(--ac);font-size:15px">사파리에서 열기</a></div>
 <iframe id="app" title="DELO 관리" allow="clipboard-write"></iframe>
 <script src="config.js"></script>
 <script>
@@ -48,7 +49,13 @@ button:disabled{opacity:.5}.msg{min-height:22px;margin-top:14px;font-size:15px;c
     var wait=new Promise(function(_,no){tm=setTimeout(function(){if(c)c.abort();no(new Error('timeout'))},ms)});
     var req=fetch(EXEC,{method:'POST',body:JSON.stringify(o),redirect:'follow',signal:c?c.signal:undefined}).then(function(r){return r.json()});
     return Promise.race([req,wait]).then(function(v){clearTimeout(tm);return v},function(e){clearTimeout(tm);throw e})}
-  function open_(t){$('splash').hidden=true;$('gate').hidden=true;var f=$('app');f.style.display='block';f.src=EXEC+(EXEC.indexOf('?')<0?'?':'&')+'t='+encodeURIComponent(t)}
+  // 대시보드가 15초 안에 안 뜨면 '다시 시도'와 '사파리에서 열기'를 보여 준다(흰 화면에 갇히지 않게)
+  function open_(t){$('splash').hidden=true;$('gate').hidden=true;var f=$('app'),url=EXEC+(EXEC.indexOf('?')<0?'?':'&')+'t='+encodeURIComponent(t),done=false;
+    f.style.display='block';$('slow').hidden=true;$('slowOpen').href=url;
+    f.onload=function(){done=true;$('slow').hidden=true};
+    setTimeout(function(){if(!done)$('slow').hidden=false},15000);
+    $('slowRe').onclick=function(){location.reload()};
+    f.src=url}
   function gate(m){$('splash').hidden=true;$('gate').hidden=false;$('app').style.display='none';$('msg').textContent=m||'';$('pin').value='';setTimeout(function(){$('pin').focus()},50)}
   if(!EXEC){gate('앱 주소가 아직 설정되지 않았습니다.');$('go').disabled=true;return}
   $('go').onclick=function(){
