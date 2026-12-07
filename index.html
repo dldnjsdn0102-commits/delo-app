@@ -43,7 +43,11 @@ button:disabled{opacity:.5}.msg{min-height:22px;margin-top:14px;font-size:15px;c
 (function(){
   var EXEC=window.DELO_EXEC_URL,K='delo_tok',$=function(i){return document.getElementById(i)};
   var get=function(){try{return localStorage.getItem(K)||''}catch(e){return ''}},set=function(v){try{v?localStorage.setItem(K,v):localStorage.removeItem(K)}catch(e){}};
-  function post(o){return fetch(EXEC,{method:'POST',body:JSON.stringify(o),redirect:'follow'}).then(function(r){return r.json()})}
+  // 응답이 오지 않으면(폰이 잠깐 끊김·구글 서버 지연) 시작 화면에 멈추지 않도록 시간 제한을 둔다
+  function post(o,ms){ms=ms||20000;var c=window.AbortController?new AbortController():null,tm;
+    var wait=new Promise(function(_,no){tm=setTimeout(function(){if(c)c.abort();no(new Error('timeout'))},ms)});
+    var req=fetch(EXEC,{method:'POST',body:JSON.stringify(o),redirect:'follow',signal:c?c.signal:undefined}).then(function(r){return r.json()});
+    return Promise.race([req,wait]).then(function(v){clearTimeout(tm);return v},function(e){clearTimeout(tm);throw e})}
   function open_(t){$('splash').hidden=true;$('gate').hidden=true;var f=$('app');f.style.display='block';f.src=EXEC+(EXEC.indexOf('?')<0?'?':'&')+'t='+encodeURIComponent(t)}
   function gate(m){$('splash').hidden=true;$('gate').hidden=false;$('app').style.display='none';$('msg').textContent=m||'';$('pin').value='';setTimeout(function(){$('pin').focus()},50)}
   if(!EXEC){gate('앱 주소가 아직 설정되지 않았습니다.');$('go').disabled=true;return}
@@ -56,8 +60,8 @@ button:disabled{opacity:.5}.msg{min-height:22px;margin-top:14px;font-size:15px;c
   var t=get();
   if(!t)gate();
   else{ // 저장된 토큰이 아직 유효한지 먼저 확인 (만료면 PIN 화면)
-    post({a:'check',t:t}).then(function(r){if(r&&r.ok)open_(t);else{set('');gate('다시 로그인해 주세요.')}})
-     .catch(function(){open_(t)}) // 오프라인 등 일시 오류: 일단 열어 본다
+    post({a:'check',t:t},6000).then(function(r){if(r&&r.ok)open_(t);else{set('');gate('다시 로그인해 주세요.')}})
+     .catch(function(){open_(t)}) // 오프라인·응답 지연(6초): 확인을 건너뛰고 일단 열어 본다(토큰이 틀리면 화면이 잠김 안내를 보여 줌)
   }
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 })();
